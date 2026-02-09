@@ -357,16 +357,19 @@
                 <div class="legend">
                     <div class="legend-item">
                         <div class="legend-color agent-worker"></div>
-                        <span>工人 (80%)</span>
+                        <span>工人 (800)</span>
                     </div>
                     <div class="legend-item">
                         <div class="legend-color agent-capitalist"></div>
-                        <span>资本家 (19.9%)</span>
+                        <span>资本家 (199)</span>
                     </div>
                     <div class="legend-item">
                         <div class="legend-color agent-government"></div>
-                        <span>政府 (0.1%)</span>
+                        <span>政府 (1)</span>
                     </div>
+                </div>
+                <div style="text-align: center; margin-top: 10px; font-size: 0.8rem; color: #888;">
+                    总计: 1,000 个 Agent (优化版本)
                 </div>
                 
                 <!-- 统计卡片 -->
@@ -428,7 +431,11 @@
             <h3 style="margin-bottom: 15px;">📜 系统事件日志</h3>
             <div class="log-entry">
                 <span class="log-time">Step 0</span>
-                <span>系统初始化完成。10,000个Agent已生成。</span>
+                <span>系统初始化完成。1,000个Agent已生成（纯前端JavaScript计算）。</span>
+            </div>
+            <div class="log-entry">
+                <span class="log-time">Info</span>
+                <span style="color: #60a5fa;">💡 这是一个纯前端模拟器，所有计算在浏览器中运行，无需后端服务器。</span>
             </div>
         </div>
     </div>
@@ -550,12 +557,12 @@
             });
         }
         
-        // 初始化Agent
+        // 初始化Agent - 优化版本（1000个Agent，保持相同比例）
         function initAgents() {
             simulation.agents = [];
             
-            // 工人 80%
-            for (let i = 0; i < 8000; i++) {
+            // 工人 80% = 800人
+            for (let i = 0; i < 800; i++) {
                 simulation.agents.push({
                     id: i,
                     type: 'worker',
@@ -567,8 +574,8 @@
                 });
             }
             
-            // 资本家 19.9%
-            for (let i = 8000; i < 9990; i++) {
+            // 资本家 19.9% = 199人
+            for (let i = 800; i < 999; i++) {
                 simulation.agents.push({
                     id: i,
                     type: 'capitalist',
@@ -580,17 +587,15 @@
                 });
             }
             
-            // 政府 0.1%
-            for (let i = 9990; i < 10000; i++) {
-                simulation.agents.push({
-                    id: i,
-                    type: 'government',
-                    wealth: 1000000,
-                    income: 0,
-                    happiness: 0.5,
-                    strategy: 'regulate'
-                });
-            }
+            // 政府 0.1% = 1人
+            simulation.agents.push({
+                id: 999,
+                type: 'government',
+                wealth: 1000000,
+                income: 0,
+                happiness: 0.5,
+                strategy: 'regulate'
+            });
         }
         
         // 计算基尼系数
@@ -622,67 +627,91 @@
             return totalWealth > 0 ? totalIncome / totalWealth * 10 : 0;
         }
         
-        // 经济步骤
+        // 经济步骤 - 优化版本
         function economicStep() {
             const herdStrength = document.getElementById('herdEffect').value / 100;
             
+            // 每5步才更新一次策略（减少计算量）
+            if (simulation.step % 5 === 0 && Math.random() < herdStrength) {
+                const topAgents = simulation.agents
+                    .filter(a => a.type !== 'government')
+                    .sort((a, b) => b.income - a.income)
+                    .slice(0, 50); // 减少到前50
+                
+                simulation.agents.forEach(agent => {
+                    if (Math.random() < herdStrength * 0.3) {
+                        const randomTop = topAgents[Math.floor(Math.random() * topAgents.length)];
+                        if (randomTop) agent.strategy = randomTop.strategy;
+                    }
+                });
+            }
+            
+            // 批量处理策略执行
             simulation.agents.forEach(agent => {
-                // 羊群效应：模仿高收益者
-                if (Math.random() < herdStrength) {
-                    const topAgents = simulation.agents
-                        .filter(a => a.type !== 'government')
-                        .sort((a, b) => b.income - a.income)
-                        .slice(0, 100);
-                    const strategies = topAgents.map(a => a.strategy);
-                    agent.strategy = strategies[Math.floor(Math.random() * strategies.length)];
+                switch(agent.strategy) {
+                    case 'save':
+                        agent.wealth += agent.income * 0.3;
+                        agent.happiness = Math.max(0, agent.happiness - 0.005);
+                        break;
+                    case 'spend':
+                        if (agent.wealth > 10) {
+                            agent.wealth *= 0.95;
+                            agent.happiness = Math.min(1, agent.happiness + 0.01);
+                        }
+                        break;
+                    case 'invest':
+                        if (agent.type === 'capitalist') {
+                            agent.wealth *= 1.02;
+                            agent.income *= 1.002;
+                        }
+                        break;
                 }
                 
-                // 策略执行
-                if (agent.strategy === 'save') {
-                    agent.wealth += agent.income * 0.3;
-                    agent.happiness -= 0.01;
-                } else if (agent.strategy === 'spend' && agent.wealth > 10) {
-                    agent.wealth *= 0.95;
-                    agent.happiness += 0.02;
-                } else if (agent.strategy === 'invest' && agent.type === 'capitalist') {
-                    agent.wealth *= 1.02;
-                    agent.income *= 1.005;
-                }
+                // 限制幸福度范围
+                agent.happiness = Math.max(0, Math.min(1, agent.happiness));
             });
             
-            // 应用政策
-            const ubi = parseInt(document.getElementById('ubi').value);
-            const computeTax = document.getElementById('computeTax').value / 100;
-            
-            if (ubi > 0 || computeTax > 0) {
-                const workers = simulation.agents.filter(a => a.type === 'worker');
-                const capitalists = simulation.agents.filter(a => a.type === 'capitalist');
+            // 应用政策（每5步执行一次）
+            if (simulation.step % 5 === 0) {
+                const ubi = parseInt(document.getElementById('ubi').value);
+                const computeTax = document.getElementById('computeTax').value / 100;
                 
-                // UBI
-                workers.forEach(w => {
-                    w.income += ubi;
-                    w.happiness += 0.005;
-                });
-                
-                // 算力税
-                if (simulation.agiDeployed) {
-                    const agiBoost = document.getElementById('agiBoost').value / 100;
-                    const taxRevenue = capitalists.reduce((sum, c) => {
-                        const agiSurplus = c.income * (1 - 1/agiBoost);
-                        return sum + agiSurplus * computeTax;
-                    }, 0);
+                if (ubi > 0 || (computeTax > 0 && simulation.agiDeployed)) {
+                    const workers = [];
+                    const capitalists = [];
                     
-                    const redistribution = taxRevenue / workers.length;
-                    workers.forEach(w => {
-                        w.income += redistribution;
-                        w.happiness += 0.003;
-                    });
+                    // 单次遍历分类
+                    for (const a of simulation.agents) {
+                        if (a.type === 'worker') workers.push(a);
+                        else if (a.type === 'capitalist') capitalists.push(a);
+                    }
                     
-                    capitalists.forEach(c => {
-                        const agiSurplus = c.income * (1 - 1/agiBoost);
-                        c.income -= agiSurplus * computeTax;
-                        c.happiness -= 0.005;
-                    });
+                    // UBI
+                    if (ubi > 0) {
+                        for (const w of workers) {
+                            w.income += ubi;
+                            w.happiness = Math.min(1, w.happiness + 0.005);
+                        }
+                    }
+                    
+                    // 算力税
+                    if (computeTax > 0 && simulation.agiDeployed) {
+                        const agiBoost = document.getElementById('agiBoost').value / 100;
+                        let taxRevenue = 0;
+                        
+                        for (const c of capitalists) {
+                            const agiSurplus = c.income * (1 - 1/agiBoost);
+                            const tax = agiSurplus * computeTax;
+                            c.income -= tax;
+                            c.happiness = Math.max(0, c.happiness - 0.003);
+                            taxRevenue += tax;
+                        }
+                        
+                        const redistribution = taxRevenue / workers.length;
+                        for (const w of workers) {
+                            w.income += redistribution;
+                        }
+                    }
                 }
             }
         }
@@ -787,35 +816,44 @@
             }
         }
         
-        // 模拟循环
+        // 模拟循环 - 优化版本
         function simulationLoop() {
             if (!simulation.running) return;
             
-            simulation.step++;
-            economicStep();
+            // 每帧执行5步以加快速度
+            for (let i = 0; i < 5; i++) {
+                simulation.step++;
+                economicStep();
+                
+                // 关键事件检测
+                if (simulation.step === 50 && !simulation.agiDeployed) {
+                    addLog('💡 提示：可以尝试部署AGI观察经济变化', 'log-policy');
+                }
+            }
+            
+            // 更新显示（降低频率）
             updateDisplay();
             
-            // 关键事件检测
-            const gini = calculateGini();
-            const velocity = calculateVelocity();
-            
-            if (simulation.step === 50 && !simulation.agiDeployed) {
-                addLog('💡 提示：可以尝试部署AGI观察经济变化', 'log-policy');
+            // 延迟检测（避免频繁触发）
+            if (simulation.step % 25 === 0) {
+                const gini = calculateGini();
+                const velocity = calculateVelocity();
+                
+                if (simulation.agiDeployed && gini > 0.7) {
+                    addLog('⚠️ 警告：基尼系数超过0.7，经济不平等严重！', 'log-crash');
+                }
+                
+                if (simulation.agiDeployed && velocity < 0.5) {
+                    addLog('⚠️ 警告：货币流通速度过低，消费濒临停滞！', 'log-crash');
+                }
+                
+                if (gini < 0.5 && velocity > 1.5 && simulation.agiDeployed) {
+                    addLog('✅ 系统达到稳态：基尼系数<0.5，流通速度健康', 'log-stable');
+                }
             }
             
-            if (simulation.agiDeployed && gini > 0.7 && simulation.step % 20 === 0) {
-                addLog('⚠️ 警告：基尼系数超过0.7，经济不平等严重！', 'log-crash');
-            }
-            
-            if (simulation.agiDeployed && velocity < 0.5 && simulation.step % 20 === 0) {
-                addLog('⚠️ 警告：货币流通速度过低，消费濒临停滞！', 'log-crash');
-            }
-            
-            if (gini < 0.5 && velocity > 1.5 && simulation.agiDeployed && simulation.step % 50 === 0) {
-                addLog('✅ 系统达到稳态：基尼系数<0.5，流通速度健康', 'log-stable');
-            }
-            
-            setTimeout(simulationLoop, 200);
+            // 使用 requestAnimationFrame 或 setTimeout
+            setTimeout(simulationLoop, 100);
         }
         
         // 开始模拟
@@ -839,12 +877,13 @@
             Object.values(charts).forEach(chart => {
                 chart.data.labels = [];
                 chart.data.datasets.forEach(ds => ds.data = []);
-                chart.update();
+                chart.update('none'); // 禁用动画以提高性能
             });
             
             // 清空日志
             document.getElementById('eventLog').innerHTML = '<h3 style="margin-bottom: 15px;">📜 系统事件日志</h3>';
-            addLog('系统已重置。10,000个Agent已重新生成。', '');
+            addLog('系统已重置。1,000个Agent已重新生成（优化版本）。', '');
+            addLog('🎮 点击"开始模拟"运行经济模拟（纯前端计算，无后端服务器）', '');
             
             updateDisplay();
         }
