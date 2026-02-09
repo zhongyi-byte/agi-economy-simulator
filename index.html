@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AGI 经济冲击模拟器</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e4e4e4;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            text-align: center;
+            padding: 30px 0;
+            border-bottom: 2px solid #e94560;
+            margin-bottom: 30px;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            background: linear-gradient(90deg, #e94560, #ff6b6b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            color: #888;
+            font-size: 1.1rem;
+        }
+        
+        .main-grid {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+        
+        @media (max-width: 1000px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        /* 控制面板 */
+        .control-panel {
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            padding: 25px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .panel-title {
+            font-size: 1.3rem;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .panel-title::before {
+            content: "⚙️";
+        }
+        
+        .control-group {
+            margin-bottom: 22px;
+        }
+        
+        .control-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.95rem;
+        }
+        
+        .control-value {
+            color: #e94560;
+            font-weight: bold;
+        }
+        
+        input[type="range"] {
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: #2d2d44;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #e94560;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(233,69,96,0.5);
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 12px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(90deg, #e94560, #ff6b6b);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(233,69,96,0.4);
+        }
+        
+        .btn-secondary {
+            background: rgba(255,255,255,0.1);
+            color: #e4e4e4;
+        }
+        
+        .btn-secondary:hover {
+            background: rgba(255,255,255,0.15);
+        }
+        
+        /* 统计面板 */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+        
+        @media (max-width: 800px) {
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        
+        .stat-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .stat-label {
+            font-size: 0.85rem;
+            color: #888;
+        }
+        
+        .stat-trend {
+            font-size: 0.8rem;
+            margin-top: 5px;
+        }
+        
+        .trend-up { color: #4ade80; }
+        .trend-down { color: #f87171; }
+        .trend-stable { color: #888; }
+        
+        /* 图表区域 */
+        .charts-container {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+        
+        @media (max-width: 800px) {
+            .charts-container {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .chart-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .chart-title {
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .chart-wrapper {
+            position: relative;
+            height: 250px;
+        }
+        
+        /* 事件日志 */
+        .event-log {
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .log-entry {
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            font-size: 0.9rem;
+        }
+        
+        .log-time {
+            color: #e94560;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        
+        .log-agi { color: #fbbf24; }
+        .log-policy { color: #60a5fa; }
+        .log-crash { color: #ef4444; }
+        .log-stable { color: #4ade80; }
+        
+        /* Agent 分布可视化 */
+        .agent-viz {
+            display: flex;
+            height: 40px;
+            border-radius: 8px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+        
+        .agent-worker { background: #3b82f6; }
+        .agent-capitalist { background: #f59e0b; }
+        .agent-government { background: #10b981; }
+        
+        .legend {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 10px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+        }
+        
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🤖 AGI 经济冲击模拟器</h1>
+            <p class="subtitle">10,000个LLM Agent经济体的危机与应对策略推演</p>
+        </header>
+        
+        <div class="main-grid">
+            <!-- 控制面板 -->
+            <div class="control-panel">
+                <h2 class="panel-title">参数控制</h2>
+                
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>AGI生产力提升</span>
+                        <span class="control-value" id="agiBoostVal">500%</span>
+                    </div>
+                    <input type="range" id="agiBoost" min="100" max="1000" value="500" step="50">
+                </div>
+                
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>工人理性程度</span>
+                        <span class="control-value" id="workerRationalityVal">40%</span>
+                    </div>
+                    <input type="range" id="workerRationality" min="0" max="100" value="40">
+                </div>
+                
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>羊群效应强度</span>
+                        <span class="control-value" id="herdEffectVal">50%</span>
+                    </div>
+                    <input type="range" id="herdEffect" min="0" max="100" value="50">
+                </div>
+                
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>UBI金额</span>
+                        <span class="control-value" id="ubiVal">80</span>
+                    </div>
+                    <input type="range" id="ubi" min="0" max="200" value="80">
+                </div>
+                
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>算力税率</span>
+                        <span class="control-value" id="computeTaxVal">60%</span>
+                    </div>
+                    <input type="range" id="computeTax" min="0" max="100" value="60">
+                </div>
+                
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>日工作时长</span>
+                        <span class="control-value" id="workHoursVal">4h</span>
+                    </div>
+                    <input type="range" id="workHours" min="1" max="8" value="4">
+                </div>
+                
+                <button class="btn btn-primary" onclick="startSimulation()">🚀 开始模拟</button>
+                <button class="btn btn-secondary" onclick="resetSimulation()">🔄 重置</button>
+                <button class="btn btn-secondary" onclick="deployAGI()">⚡ 部署AGI</button>
+            </div>
+            
+            <!-- 主显示区 -->
+            <div>
+                <!-- Agent分布 -->
+                <div class="agent-viz">
+                    <div class="agent-worker" style="width: 80%"></div>
+                    <div class="agent-capitalist" style="width: 19.9%"></div>
+                    <div class="agent-government" style="width: 0.1%"></div>
+                </div>
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-color agent-worker"></div>
+                        <span>工人 (80%)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color agent-capitalist"></div>
+                        <span>资本家 (19.9%)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color agent-government"></div>
+                        <span>政府 (0.1%)</span>
+                    </div>
+                </div>
+                
+                <!-- 统计卡片 -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value" id="giniValue" style="color: #e94560;">0.45</div>
+                        <div class="stat-label">基尼系数</div>
+                        <div class="stat-trend trend-stable" id="giniTrend">稳定</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="velocityValue" style="color: #60a5fa;">2.5</div>
+                        <div class="stat-label">货币流通速度</div>
+                        <div class="stat-trend trend-stable" id="velocityTrend">健康</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="workerHappiness" style="color: #4ade80;">0.60</div>
+                        <div class="stat-label">工人幸福度</div>
+                        <div class="stat-trend trend-stable" id="happinessTrend">中等</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="systemStatus" style="color: #4ade80;">正常</div>
+                        <div class="stat-label">系统状态</div>
+                        <div class="stat-trend trend-stable">运行中</div>
+                    </div>
+                </div>
+                
+                <!-- 图表 -->
+                <div class="charts-container">
+                    <div class="chart-card">
+                        <h3 class="chart-title">📊 基尼系数演变</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="giniChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card">
+                        <h3 class="chart-title">💰 货币流通速度</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="velocityChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card">
+                        <h3 class="chart-title">😊 幸福度对比</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="happinessChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card">
+                        <h3 class="chart-title">📈 财富分布</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="wealthChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 事件日志 -->
+        <div class="event-log" id="eventLog">
+            <h3 style="margin-bottom: 15px;">📜 系统事件日志</h3>
+            <div class="log-entry">
+                <span class="log-time">Step 0</span>
+                <span>系统初始化完成。10,000个Agent已生成。</span>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // 全局状态
+        let simulation = {
+            running: false,
+            step: 0,
+            agents: [],
+            history: {
+                gini: [],
+                velocity: [],
+                workerHappiness: [],
+                capitalistHappiness: [],
+                steps: []
+            },
+            agiDeployed: false
+        };
+        
+        // 图表实例
+        let charts = {};
+        
+        // 初始化图表
+        function initCharts() {
+            const chartConfig = {
+                type: 'line',
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#e4e4e4', font: { size: 11 } }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: '#888', font: { size: 10 } },
+                            grid: { color: 'rgba(255,255,255,0.05)' }
+                        },
+                        y: {
+                            ticks: { color: '#888', font: { size: 10 } },
+                            grid: { color: 'rgba(255,255,255,0.05)' }
+                        }
+                    }
+                }
+            };
+            
+            // 基尼系数图
+            charts.gini = new Chart(document.getElementById('giniChart'), {
+                ...chartConfig,
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: '基尼系数',
+                        data: [],
+                        borderColor: '#e94560',
+                        backgroundColor: 'rgba(233,69,96,0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                }
+            });
+            
+            // 货币流通速度图
+            charts.velocity = new Chart(document.getElementById('velocityChart'), {
+                ...chartConfig,
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: '流通速度',
+                        data: [],
+                        borderColor: '#60a5fa',
+                        backgroundColor: 'rgba(96,165,250,0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                }
+            });
+            
+            // 幸福度图
+            charts.happiness = new Chart(document.getElementById('happinessChart'), {
+                ...chartConfig,
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: '工人幸福度',
+                            data: [],
+                            borderColor: '#3b82f6',
+                            fill: false
+                        },
+                        {
+                            label: '资本家幸福度',
+                            data: [],
+                            borderColor: '#f59e0b',
+                            fill: false
+                        }
+                    ]
+                }
+            });
+            
+            // 财富分布图
+            charts.wealth = new Chart(document.getElementById('wealthChart'), {
+                type: 'bar',
+                options: {
+                    ...chartConfig.options,
+                    plugins: { legend: { display: false } }
+                },
+                data: {
+                    labels: ['工人', '资本家', '政府'],
+                    datasets: [{
+                        label: '平均财富',
+                        data: [0, 0, 0],
+                        backgroundColor: ['#3b82f6', '#f59e0b', '#10b981']
+                    }]
+                }
+            });
+        }
+        
+        // 初始化Agent
+        function initAgents() {
+            simulation.agents = [];
+            
+            // 工人 80%
+            for (let i = 0; i < 8000; i++) {
+                simulation.agents.push({
+                    id: i,
+                    type: 'worker',
+                    wealth: Math.exp(2 + Math.random() * 0.5),
+                    income: 100 + (Math.random() - 0.5) * 40,
+                    happiness: 0.6,
+                    rationality: document.getElementById('workerRationality').value / 100,
+                    strategy: 'normal'
+                });
+            }
+            
+            // 资本家 19.9%
+            for (let i = 8000; i < 9990; i++) {
+                simulation.agents.push({
+                    id: i,
+                    type: 'capitalist',
+                    wealth: Math.exp(6 + Math.random() * 1.5),
+                    income: 500 + (Math.random() - 0.5) * 400,
+                    happiness: 0.7,
+                    rationality: 0.6,
+                    strategy: 'invest'
+                });
+            }
+            
+            // 政府 0.1%
+            for (let i = 9990; i < 10000; i++) {
+                simulation.agents.push({
+                    id: i,
+                    type: 'government',
+                    wealth: 1000000,
+                    income: 0,
+                    happiness: 0.5,
+                    strategy: 'regulate'
+                });
+            }
+        }
+        
+        // 计算基尼系数
+        function calculateGini() {
+            const wealths = simulation.agents.map(a => a.wealth).sort((a, b) => a - b);
+            const n = wealths.length;
+            let sum = 0;
+            for (let i = 0; i < n; i++) {
+                sum += wealths[i];
+            }
+            if (sum === 0) return 0;
+            
+            let cumsum = 0;
+            for (let i = 0; i < n; i++) {
+                cumsum += wealths[i];
+            }
+            
+            let gini = 0;
+            for (let i = 0; i < n; i++) {
+                gini += (2 * (i + 1) - n - 1) * wealths[i];
+            }
+            return gini / (n * sum);
+        }
+        
+        // 计算货币流通速度
+        function calculateVelocity() {
+            const totalWealth = simulation.agents.reduce((sum, a) => sum + a.wealth, 0);
+            const totalIncome = simulation.agents.reduce((sum, a) => sum + a.income, 0);
+            return totalWealth > 0 ? totalIncome / totalWealth * 10 : 0;
+        }
+        
+        // 经济步骤
+        function economicStep() {
+            const herdStrength = document.getElementById('herdEffect').value / 100;
+            
+            simulation.agents.forEach(agent => {
+                // 羊群效应：模仿高收益者
+                if (Math.random() < herdStrength) {
+                    const topAgents = simulation.agents
+                        .filter(a => a.type !== 'government')
+                        .sort((a, b) => b.income - a.income)
+                        .slice(0, 100);
+                    const strategies = topAgents.map(a => a.strategy);
+                    agent.strategy = strategies[Math.floor(Math.random() * strategies.length)];
+                }
+                
+                // 策略执行
+                if (agent.strategy === 'save') {
+                    agent.wealth += agent.income * 0.3;
+                    agent.happiness -= 0.01;
+                } else if (agent.strategy === 'spend' && agent.wealth > 10) {
+                    agent.wealth *= 0.95;
+                    agent.happiness += 0.02;
+                } else if (agent.strategy === 'invest' && agent.type === 'capitalist') {
+                    agent.wealth *= 1.02;
+                    agent.income *= 1.005;
+                }
+            });
+            
+            // 应用政策
+            const ubi = parseInt(document.getElementById('ubi').value);
+            const computeTax = document.getElementById('computeTax').value / 100;
+            
+            if (ubi > 0 || computeTax > 0) {
+                const workers = simulation.agents.filter(a => a.type === 'worker');
+                const capitalists = simulation.agents.filter(a => a.type === 'capitalist');
+                
+                // UBI
+                workers.forEach(w => {
+                    w.income += ubi;
+                    w.happiness += 0.005;
+                });
+                
+                // 算力税
+                if (simulation.agiDeployed) {
+                    const agiBoost = document.getElementById('agiBoost').value / 100;
+                    const taxRevenue = capitalists.reduce((sum, c) => {
+                        const agiSurplus = c.income * (1 - 1/agiBoost);
+                        return sum + agiSurplus * computeTax;
+                    }, 0);
+                    
+                    const redistribution = taxRevenue / workers.length;
+                    workers.forEach(w => {
+                        w.income += redistribution;
+                        w.happiness += 0.003;
+                    });
+                    
+                    capitalists.forEach(c => {
+                        const agiSurplus = c.income * (1 - 1/agiBoost);
+                        c.income -= agiSurplus * computeTax;
+                        c.happiness -= 0.005;
+                    });
+                }
+            }
+        }
+        
+        // 部署AGI
+        function deployAGI() {
+            if (simulation.agiDeployed) return;
+            
+            simulation.agiDeployed = true;
+            const agiBoost = document.getElementById('agiBoost').value / 100;
+            
+            simulation.agents.forEach(agent => {
+                if (agent.type === 'capitalist') {
+                    agent.income *= agiBoost;
+                    agent.wealth *= 1.5;
+                } else if (agent.type === 'worker') {
+                    agent.income *= 0.3;
+                    agent.happiness *= 0.5;
+                }
+            });
+            
+            addLog('⚡ AGI已部署！生产力提升' + document.getElementById('agiBoost').value + '%', 'log-agi');
+            updateDisplay();
+        }
+        
+        // 添加日志
+        function addLog(message, className = '') {
+            const log = document.getElementById('eventLog');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `<span class="log-time">Step ${simulation.step}</span><span class="${className}">${message}</span>`;
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }
+        
+        // 更新显示
+        function updateDisplay() {
+            const gini = calculateGini();
+            const velocity = calculateVelocity();
+            const workers = simulation.agents.filter(a => a.type === 'worker');
+            const capitalists = simulation.agents.filter(a => a.type === 'capitalist');
+            const workerHappiness = workers.reduce((sum, w) => sum + w.happiness, 0) / workers.length;
+            const capitalistHappiness = capitalists.reduce((sum, c) => sum + c.happiness, 0) / capitalists.length;
+            
+            // 更新统计卡片
+            document.getElementById('giniValue').textContent = gini.toFixed(2);
+            document.getElementById('velocityValue').textContent = velocity.toFixed(2);
+            document.getElementById('workerHappiness').textContent = workerHappiness.toFixed(2);
+            
+            // 状态判断
+            const statusEl = document.getElementById('systemStatus');
+            if (gini > 0.7 && velocity < 1.0) {
+                statusEl.textContent = '危机';
+                statusEl.style.color = '#ef4444';
+            } else if (gini > 0.5) {
+                statusEl.textContent = '警告';
+                statusEl.style.color = '#fbbf24';
+            } else {
+                statusEl.textContent = '正常';
+                statusEl.style.color = '#4ade80';
+            }
+            
+            // 趋势
+            document.getElementById('giniTrend').textContent = gini > 0.5 ? '上升↑' : '稳定';
+            document.getElementById('giniTrend').className = gini > 0.5 ? 'stat-trend trend-up' : 'stat-trend trend-stable';
+            
+            // 更新图表数据
+            if (simulation.step % 5 === 0) {
+                simulation.history.steps.push(simulation.step);
+                simulation.history.gini.push(gini);
+                simulation.history.velocity.push(velocity);
+                simulation.history.workerHappiness.push(workerHappiness);
+                simulation.history.capitalistHappiness.push(capitalistHappiness);
+                
+                // 限制数据点
+                if (simulation.history.steps.length > 50) {
+                    simulation.history.steps.shift();
+                    simulation.history.gini.shift();
+                    simulation.history.velocity.shift();
+                    simulation.history.workerHappiness.shift();
+                    simulation.history.capitalistHappiness.shift();
+                }
+                
+                // 更新图表
+                charts.gini.data.labels = simulation.history.steps;
+                charts.gini.data.datasets[0].data = simulation.history.gini;
+                charts.gini.update();
+                
+                charts.velocity.data.labels = simulation.history.steps;
+                charts.velocity.data.datasets[0].data = simulation.history.velocity;
+                charts.velocity.update();
+                
+                charts.happiness.data.labels = simulation.history.steps;
+                charts.happiness.data.datasets[0].data = simulation.history.workerHappiness;
+                charts.happiness.data.datasets[1].data = simulation.history.capitalistHappiness;
+                charts.happiness.update();
+                
+                const avgWorkerWealth = workers.reduce((sum, w) => sum + w.wealth, 0) / workers.length;
+                const avgCapitalistWealth = capitalists.reduce((sum, c) => sum + c.wealth, 0) / capitalists.length;
+                charts.wealth.data.datasets[0].data = [avgWorkerWealth, avgCapitalistWealth, 1000000];
+                charts.wealth.update();
+            }
+        }
+        
+        // 模拟循环
+        function simulationLoop() {
+            if (!simulation.running) return;
+            
+            simulation.step++;
+            economicStep();
+            updateDisplay();
+            
+            // 关键事件检测
+            const gini = calculateGini();
+            const velocity = calculateVelocity();
+            
+            if (simulation.step === 50 && !simulation.agiDeployed) {
+                addLog('💡 提示：可以尝试部署AGI观察经济变化', 'log-policy');
+            }
+            
+            if (simulation.agiDeployed && gini > 0.7 && simulation.step % 20 === 0) {
+                addLog('⚠️ 警告：基尼系数超过0.7，经济不平等严重！', 'log-crash');
+            }
+            
+            if (simulation.agiDeployed && velocity < 0.5 && simulation.step % 20 === 0) {
+                addLog('⚠️ 警告：货币流通速度过低，消费濒临停滞！', 'log-crash');
+            }
+            
+            if (gini < 0.5 && velocity > 1.5 && simulation.agiDeployed && simulation.step % 50 === 0) {
+                addLog('✅ 系统达到稳态：基尼系数<0.5，流通速度健康', 'log-stable');
+            }
+            
+            setTimeout(simulationLoop, 200);
+        }
+        
+        // 开始模拟
+        function startSimulation() {
+            if (simulation.running) return;
+            simulation.running = true;
+            addLog('▶️ 模拟开始运行...', 'log-policy');
+            simulationLoop();
+        }
+        
+        // 重置
+        function resetSimulation() {
+            simulation.running = false;
+            simulation.step = 0;
+            simulation.agiDeployed = false;
+            simulation.history = { gini: [], velocity: [], workerHappiness: [], capitalistHappiness: [], steps: [] };
+            
+            initAgents();
+            
+            // 清空图表
+            Object.values(charts).forEach(chart => {
+                chart.data.labels = [];
+                chart.data.datasets.forEach(ds => ds.data = []);
+                chart.update();
+            });
+            
+            // 清空日志
+            document.getElementById('eventLog').innerHTML = '<h3 style="margin-bottom: 15px;">📜 系统事件日志</h3>';
+            addLog('系统已重置。10,000个Agent已重新生成。', '');
+            
+            updateDisplay();
+        }
+        
+        // 滑块事件监听
+        document.getElementById('agiBoost').addEventListener('input', (e) => {
+            document.getElementById('agiBoostVal').textContent = e.target.value + '%';
+        });
+        document.getElementById('workerRationality').addEventListener('input', (e) => {
+            document.getElementById('workerRationalityVal').textContent = e.target.value + '%';
+        });
+        document.getElementById('herdEffect').addEventListener('input', (e) => {
+            document.getElementById('herdEffectVal').textContent = e.target.value + '%';
+        });
+        document.getElementById('ubi').addEventListener('input', (e) => {
+            document.getElementById('ubiVal').textContent = e.target.value;
+        });
+        document.getElementById('computeTax').addEventListener('input', (e) => {
+            document.getElementById('computeTaxVal').textContent = e.target.value + '%';
+        });
+        document.getElementById('workHours').addEventListener('input', (e) => {
+            document.getElementById('workHoursVal').textContent = e.target.value + 'h';
+        });
+        
+        // 初始化
+        window.onload = () => {
+            initCharts();
+            initAgents();
+            updateDisplay();
+        };
+    </script>
+</body>
+</html>
